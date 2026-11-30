@@ -14,7 +14,10 @@ function RootNavigator() {
   const router = useRouter();
 
   useEffect(() => {
-    if (isLoading) {
+    const inPasswordRecovery = segments[0] === '(auth)' &&
+      (segments[1] === 'reset-password' || segments[1] === 'forgot-password');
+
+    if (isLoading || inPasswordRecovery) {
       return;
     }
 
