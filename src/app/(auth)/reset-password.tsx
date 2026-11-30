@@ -3,7 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { ActivityIndicator, Keyboard, Platform, Pressable, StyleSheet } from 'react-native';
+import { ActivityIndicator, Keyboard, Platform, Pressable, StyleSheet, type TextInput } from 'react-native';
 
 import { PasswordRecoveryLayout } from '@/components/common/PasswordRecoveryLayout';
 import { Button } from '@/components/ui/Button';
@@ -49,6 +49,7 @@ function readRecoveryLink(attempt: string | undefined): PasswordRecoveryLink {
   if (link && link.kind !== 'missing') {
     // Keep credentials out of browser history once this screen has read them.
     window.history.replaceState(window.history.state, '', window.location.pathname);
+    router.setParams({ '#': undefined });
   }
   return link ?? { kind: 'missing' };
 }
@@ -65,6 +66,7 @@ function ResetPasswordAttempt({ attempt }: { attempt?: string }) {
   const [updateError, setUpdateError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const saving = useRef(false);
+  const confirmPasswordInput = useRef<TextInput>(null);
   const verification = useRef<{
     link: PasswordRecoveryLink;
     request?: Promise<RecoveryVerification>;
@@ -209,6 +211,7 @@ function ResetPasswordAttempt({ attempt }: { attempt?: string }) {
         name="password"
         render={({ field }) => (
           <PasswordField
+            ref={field.ref}
             label="New password"
             helperText="Use at least 8 characters."
             value={field.value}
@@ -216,6 +219,9 @@ function ResetPasswordAttempt({ attempt }: { attempt?: string }) {
             onBlur={field.onBlur}
             error={errors.password?.message}
             editable={!isSaving}
+            returnKeyType="next"
+            submitBehavior="submit"
+            onSubmitEditing={() => confirmPasswordInput.current?.focus()}
           />
         )}
       />
@@ -224,12 +230,17 @@ function ResetPasswordAttempt({ attempt }: { attempt?: string }) {
         name="confirmPassword"
         render={({ field }) => (
           <PasswordField
+            ref={(input) => {
+              field.ref(input);
+              confirmPasswordInput.current = input;
+            }}
             label="Confirm new password"
             value={field.value}
             onChangeText={(value) => { field.onChange(value); setUpdateError(null); }}
             onBlur={field.onBlur}
             error={errors.confirmPassword?.message}
             editable={!isSaving}
+            returnKeyType="done"
             onSubmitEditing={submit}
           />
         )}
@@ -256,10 +267,11 @@ function ResetPasswordAttempt({ attempt }: { attempt?: string }) {
 
 type PasswordFieldProps = Pick<
   React.ComponentProps<typeof Input>,
-  'value' | 'onChangeText' | 'onBlur' | 'error' | 'editable' | 'helperText' | 'onSubmitEditing'
+  'ref' | 'value' | 'onChangeText' | 'onBlur' | 'error' | 'editable' | 'helperText' |
+  'returnKeyType' | 'submitBehavior' | 'onSubmitEditing'
 > & { label: string };
 
-function PasswordField({ label, onSubmitEditing, ...props }: PasswordFieldProps) {
+function PasswordField({ label, ...props }: PasswordFieldProps) {
   const [isVisible, setIsVisible] = useState(false);
 
   return (
@@ -267,13 +279,12 @@ function PasswordField({ label, onSubmitEditing, ...props }: PasswordFieldProps)
       {...props}
       label={label}
       accessibilityLabel={label}
+      accessibilityHint={props.error ?? props.helperText}
       autoComplete="new-password"
       autoCapitalize="none"
       autoCorrect={false}
       spellCheck={false}
       secureTextEntry={!isVisible}
-      returnKeyType={onSubmitEditing ? 'done' : 'default'}
-      onSubmitEditing={onSubmitEditing}
       rightContent={
         <Pressable
           accessibilityRole="button"

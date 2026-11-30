@@ -19,10 +19,11 @@ export function parsePasswordRecoveryLink(
   }
 
   const expected = new URL(redirectUrl);
+  const pathname = url.pathname.replace(/\/$/, '');
   const matchesPath = url.hostname === expected.hostname &&
-    url.port === expected.port && url.pathname === expected.pathname;
+    url.port === expected.port && pathname === expected.pathname;
   const matchesNativePath = expected.protocol === 'eduflow:' &&
-    !url.host && url.pathname === PASSWORD_RESET_PATH;
+    !url.host && pathname === PASSWORD_RESET_PATH;
 
   if (url.protocol !== expected.protocol || url.username || url.password ||
       (!matchesPath && !matchesNativePath)) {

@@ -1,4 +1,4 @@
-import { TextProps as RNTextProps, PressableProps, TextInputProps } from "react-native";
+import { TextProps as RNTextProps, PressableProps, type TextInput, TextInputProps } from "react-native";
 
 export type TextVariant = "title" | "heading" | "body" | "label" | "caption";
 
@@ -21,6 +21,7 @@ export interface ButtonProps extends PressableProps {
 }
 
 export interface InputProps extends TextInputProps {
+  ref?: React.Ref<TextInput>;
   label?: string;
   error?: string;
   helperText?: string;

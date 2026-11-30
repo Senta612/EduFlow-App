@@ -55,7 +55,7 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "test": "node --loader ./scripts/ts-resolver.mjs --test --experimental-strip-types scripts/test-subscription.ts"
+    "test": "node --loader ./scripts/ts-resolver.mjs --test --experimental-strip-types scripts/test-subscription.ts scripts/test-password-recovery.ts"
   },
   "private": true
 }

@@ -25,6 +25,12 @@ In the output, you'll find options to open the app in a
 
 You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
 
+## Password recovery
+
+In Supabase Auth → URL Configuration, allow `eduflow://reset-password` for native builds. If you deploy the Expo web app, also allow its exact `https://<app-origin>/reset-password` URL. Use the Supabase recovery email template's `{{ .ConfirmationURL }}` link so Supabase can verify the email request before redirecting.
+
+To smoke-test a release, request a link from **Forgot your password?** using a test account. Open the email link on a device with a development or release build, set a new password, and sign in with it. Repeat with the app already open, then open the used email link and confirm that it offers to send a new one.
+
 ## Get a fresh project
 
 When you're ready, run:

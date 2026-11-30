@@ -17,6 +17,7 @@ export default function ForgotPasswordScreen() {
   const { user, studentSession } = useAuth();
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [confirmation, setConfirmation] = useState<{ email: string; resent: boolean } | null>(null);
+  const [isSending, setIsSending] = useState(false);
   const submitting = useRef(false);
 
   const {
@@ -27,7 +28,6 @@ export default function ForgotPasswordScreen() {
     resolver: zodResolver(forgotPasswordSchema),
     defaultValues: { email: '' },
   });
-  const [isSending, setIsSending] = useState(false);
 
   const submit = handleSubmit(async ({ email }) => {
     if (submitting.current) return;
@@ -65,8 +65,10 @@ export default function ForgotPasswordScreen() {
           name="email"
           render={({ field }) => (
             <Input
+              ref={field.ref}
               label="Email address"
               accessibilityLabel="Email address"
+              accessibilityHint={errors.email?.message}
               placeholder="you@example.com"
               value={field.value}
               onChangeText={(email) => {
