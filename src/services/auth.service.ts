@@ -190,4 +190,3 @@ export async function resendVerificationEmail(
     errorKind: null,
   };
 }
-

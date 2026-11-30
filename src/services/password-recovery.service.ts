@@ -89,7 +89,7 @@ export async function verifyPasswordRecovery(tokens: RecoveryTokens): Promise<Re
           }
           if (isExpiredRecovery(updateError)) return { kind: 'expired' };
           if (updateError.code === 'same_password') {
-            return { kind: 'retry', message: 'Choose a password you haven’t used for this account.' };
+            return { kind: 'retry', message: 'Choose a password different from your current one.' };
           }
           const kind = classifyAuthError(updateError);
           if (kind === 'weak_password' || kind === 'rate_limit') {
