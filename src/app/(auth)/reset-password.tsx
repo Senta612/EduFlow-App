@@ -1,226 +1,300 @@
 import { Feather } from '@expo/vector-icons';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import {
-  Alert,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ActivityIndicator, Keyboard, Platform, Pressable, StyleSheet } from 'react-native';
 
+import { PasswordRecoveryLayout } from '@/components/common/PasswordRecoveryLayout';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Text } from '@/components/ui/Text';
-import { getFriendlyAuthMessage, updatePassword } from '@/services/auth.service';
+import { useAuth } from '@/hooks/useAuth';
+import {
+  parsePasswordRecoveryLink,
+  takeNativePasswordRecoveryLink,
+  type PasswordRecoveryLink,
+} from '@/services/password-recovery-link';
+import {
+  getPasswordResetRedirectUrl,
+  verifyPasswordRecovery,
+  type RecoveryVerification,
+} from '@/services/password-recovery.service';
 import { theme } from '@/theme';
-import { ResetPasswordFormData, resetPasswordSchema } from '@/types/auth';
+import { resetPasswordSchema, type ResetPasswordFormData } from '@/types/auth';
+
+type ScreenStatus = RecoveryVerification | { kind: 'checking' | 'missing' | 'updated' };
+
+const LINK_FAILURE = {
+  missing: {
+    title: 'Open your reset link',
+    description: 'Open the link from your EduFlow email to choose a new password.',
+  },
+  expired: {
+    title: 'This link has expired',
+    description: 'Request a new link and use the most recent email to reset your password.',
+  },
+  invalid: {
+    title: 'This link can’t be used',
+    description: 'The link may be incomplete or already used. Request a new one to continue.',
+  },
+};
+
+function readRecoveryLink(attempt: string | undefined): PasswordRecoveryLink {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') {
+    return takeNativePasswordRecoveryLink(attempt);
+  }
+
+  const link = parsePasswordRecoveryLink(window.location.href, getPasswordResetRedirectUrl());
+  if (link && link.kind !== 'missing') {
+    // Keep credentials out of browser history once this screen has read them.
+    window.history.replaceState(window.history.state, '', window.location.pathname);
+  }
+  return link ?? { kind: 'missing' };
+}
 
 export default function ResetPasswordScreen() {
-  const insets = useSafeAreaInsets();
-  const [resetError, setResetError] = useState<string | null>(null);
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [isSuccess, setIsSuccess] = useState(false);
+  const { attempt } = useLocalSearchParams<{ attempt?: string }>();
+  return <ResetPasswordAttempt key={attempt} attempt={attempt} />;
+}
+
+function ResetPasswordAttempt({ attempt }: { attempt?: string }) {
+  const { user, studentSession } = useAuth();
+  const [status, setStatus] = useState<ScreenStatus>({ kind: 'checking' });
+  const [retry, setRetry] = useState(0);
+  const [updateError, setUpdateError] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const saving = useRef(false);
+  const verification = useRef<{
+    link: PasswordRecoveryLink;
+    request?: Promise<RecoveryVerification>;
+  } | null>(null);
 
   const {
     control,
     handleSubmit,
-    formState: { errors, isSubmitting },
+    reset,
+    formState: { errors },
   } = useForm<ResetPasswordFormData>({
     resolver: zodResolver(resetPasswordSchema),
-    defaultValues: {
-      password: '',
-      confirmPassword: '',
-    },
+    defaultValues: { password: '', confirmPassword: '' },
   });
 
-  const onSubmit = async (data: ResetPasswordFormData) => {
-    setResetError(null);
-
-    const { error, errorKind } = await updatePassword(data.password);
-
-    if (error || errorKind) {
-      setResetError(
-        errorKind
-          ? getFriendlyAuthMessage(errorKind)
-          : 'Failed to update password. Your reset link may be invalid or expired.',
-      );
+  useEffect(() => {
+    const current = verification.current ??= { link: readRecoveryLink(attempt) };
+    if (current.link.kind !== 'recovery') {
+      setStatus({ kind: current.link.kind });
       return;
     }
 
-    setIsSuccess(true);
-    Alert.alert(
-      'Password Updated',
-      'Your password has been successfully updated. Please sign in with your new password.',
-      [{ text: 'Sign In', onPress: () => router.replace('/login') }],
+    let active = true;
+    const request = current.request ??= verifyPasswordRecovery(current.link.tokens);
+    void request.then((result) => {
+      if (active) {
+        if (result.kind !== 'retry') verification.current = null;
+        setStatus(result);
+      }
+    });
+
+    return () => { active = false; };
+  }, [attempt, retry]);
+
+  const submit = handleSubmit(async ({ password }) => {
+    if (saving.current || status.kind !== 'ready') return;
+    saving.current = true;
+    setIsSaving(true);
+    setUpdateError(null);
+
+    try {
+      const result = await status.updatePassword(password);
+      if (result.kind === 'retry') {
+        setUpdateError(result.message);
+        return;
+      }
+      Keyboard.dismiss();
+      reset();
+      setStatus({ kind: result.kind });
+    } finally {
+      saving.current = false;
+      setIsSaving(false);
+    }
+  });
+
+  const inApp = Boolean(user || studentSession);
+  const back = (
+    <Button
+      title={inApp ? 'Back to EduFlow' : 'Back to sign in'}
+      accessibilityRole="button"
+      variant="ghost"
+      fullWidth
+      disabled={isSaving}
+      onPress={() => router.replace('/(auth)/login')}
+    />
+  );
+
+  if (status.kind === 'checking') {
+    return (
+      <PasswordRecoveryLayout
+        icon="shield"
+        title="Checking your reset link"
+        description="Keep EduFlow open while we verify the link."
+      >
+        <ActivityIndicator size="large" color={theme.colors.primary.main} />
+        {back}
+      </PasswordRecoveryLayout>
     );
-  };
+  }
+
+  if (status.kind === 'updated') {
+    return (
+      <PasswordRecoveryLayout
+        icon="check"
+        title="Password updated"
+        description={inApp ? 'Use your new password the next time you sign in.' : 'You can now sign in with your new password.'}
+        success
+      >
+        <Button
+          title={inApp ? 'Return to EduFlow' : 'Sign in'}
+          accessibilityRole="button"
+          icon="arrow-right"
+          fullWidth
+          size="lg"
+          onPress={() => router.replace('/(auth)/login')}
+        />
+      </PasswordRecoveryLayout>
+    );
+  }
+
+  if (status.kind !== 'ready') {
+    const failure = status.kind === 'retry'
+      ? { title: 'We couldn’t check your link', description: status.message }
+      : LINK_FAILURE[status.kind];
+
+    return (
+      <PasswordRecoveryLayout icon="alert-circle" {...failure}>
+        {status.kind === 'retry' && (
+          <Button
+            title="Try again"
+            accessibilityRole="button"
+            fullWidth
+            size="lg"
+            onPress={() => {
+              if (verification.current) verification.current.request = undefined;
+              setStatus({ kind: 'checking' });
+              setRetry((count) => count + 1);
+            }}
+          />
+        )}
+        <Button
+          title="Request a new link"
+          accessibilityRole="button"
+          variant={status.kind === 'retry' ? 'outline' : 'primary'}
+          fullWidth
+          size="lg"
+          onPress={() => router.replace('/(auth)/forgot-password')}
+        />
+        {back}
+      </PasswordRecoveryLayout>
+    );
+  }
 
   return (
-    <KeyboardAvoidingView
-      style={styles.screen}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    <PasswordRecoveryLayout
+      icon="lock"
+      title="Choose a new password"
+      description={status.email ? `You’re resetting the password for ${status.email}.` : 'Enter and confirm your new password.'}
     >
-      <ScrollView
-        style={styles.screen}
-        contentContainerStyle={[
-          styles.content,
-          {
-            paddingTop: Math.max(insets.top + 16, 24),
-            paddingBottom: Math.max(insets.bottom + 16, 24),
-          },
-        ]}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        showsVerticalScrollIndicator={false}
-      >
-        <View style={styles.header}>
-          <Text variant="title">Reset Password</Text>
-          <Text variant="body" style={styles.subtitle}>
-            Please enter and confirm your new password.
-          </Text>
-        </View>
-
-        {isSuccess ? (
-          <View style={styles.successContainer}>
-            <Text variant="heading" style={styles.successTitle}>
-              Password Changed!
-            </Text>
-            <Text variant="body" style={styles.subtitle}>
-              You can now sign in with your new password.
-            </Text>
-            <Button
-              title="Back to Login"
-              fullWidth
-              onPress={() => router.replace('/login')}
-            />
-          </View>
-        ) : (
-          <View style={styles.form}>
-            <Controller
-              control={control}
-              name="password"
-              render={({ field: { onChange, onBlur, value } }) => (
-                <Input
-                  label="New Password"
-                  placeholder="At least 8 characters"
-                  value={value}
-                  onChangeText={onChange}
-                  onBlur={onBlur}
-                  secureTextEntry={!showPassword}
-                  autoCapitalize="none"
-                  error={errors.password?.message}
-                  rightContent={
-                    <Pressable
-                      onPress={() => setShowPassword((prev) => !prev)}
-                      hitSlop={8}
-                      style={styles.eyeButton}
-                    >
-                      <Feather
-                        name={showPassword ? 'eye-off' : 'eye'}
-                        size={20}
-                        color={theme.colors.text.secondary}
-                      />
-                    </Pressable>
-                  }
-                />
-              )}
-            />
-
-            <Controller
-              control={control}
-              name="confirmPassword"
-              render={({ field: { onChange, onBlur, value } }) => (
-                <Input
-                  label="Confirm New Password"
-                  placeholder="Re-enter your new password"
-                  value={value}
-                  onChangeText={onChange}
-                  onBlur={onBlur}
-                  secureTextEntry={!showConfirmPassword}
-                  autoCapitalize="none"
-                  error={errors.confirmPassword?.message}
-                  rightContent={
-                    <Pressable
-                      onPress={() => setShowConfirmPassword((prev) => !prev)}
-                      hitSlop={8}
-                      style={styles.eyeButton}
-                    >
-                      <Feather
-                        name={showConfirmPassword ? 'eye-off' : 'eye'}
-                        size={20}
-                        color={theme.colors.text.secondary}
-                      />
-                    </Pressable>
-                  }
-                />
-              )}
-            />
-
-            {resetError && (
-              <Text variant="caption" style={styles.submitError}>
-                {resetError}
-              </Text>
-            )}
-
-            <Button
-              title="Update Password"
-              fullWidth
-              loading={isSubmitting}
-              onPress={handleSubmit(onSubmit)}
-            />
-          </View>
+      <Controller
+        control={control}
+        name="password"
+        render={({ field }) => (
+          <PasswordField
+            label="New password"
+            helperText="Use at least 8 characters."
+            value={field.value}
+            onChangeText={(value) => { field.onChange(value); setUpdateError(null); }}
+            onBlur={field.onBlur}
+            error={errors.password?.message}
+            editable={!isSaving}
+          />
         )}
-      </ScrollView>
-    </KeyboardAvoidingView>
+      />
+      <Controller
+        control={control}
+        name="confirmPassword"
+        render={({ field }) => (
+          <PasswordField
+            label="Confirm new password"
+            value={field.value}
+            onChangeText={(value) => { field.onChange(value); setUpdateError(null); }}
+            onBlur={field.onBlur}
+            error={errors.confirmPassword?.message}
+            editable={!isSaving}
+            onSubmitEditing={submit}
+          />
+        )}
+      />
+      {updateError && (
+        <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>
+          {updateError}
+        </Text>
+      )}
+      <Button
+        title="Update password"
+        accessibilityRole="button"
+        accessibilityLabel={isSaving ? 'Updating password' : undefined}
+        accessibilityState={{ busy: isSaving, disabled: isSaving }}
+        fullWidth
+        size="lg"
+        loading={isSaving}
+        onPress={submit}
+      />
+      {back}
+    </PasswordRecoveryLayout>
+  );
+}
+
+type PasswordFieldProps = Pick<
+  React.ComponentProps<typeof Input>,
+  'value' | 'onChangeText' | 'onBlur' | 'error' | 'editable' | 'helperText' | 'onSubmitEditing'
+> & { label: string };
+
+function PasswordField({ label, onSubmitEditing, ...props }: PasswordFieldProps) {
+  const [isVisible, setIsVisible] = useState(false);
+
+  return (
+    <Input
+      {...props}
+      label={label}
+      accessibilityLabel={label}
+      autoComplete="new-password"
+      autoCapitalize="none"
+      autoCorrect={false}
+      spellCheck={false}
+      secureTextEntry={!isVisible}
+      returnKeyType={onSubmitEditing ? 'done' : 'default'}
+      onSubmitEditing={onSubmitEditing}
+      rightContent={
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${isVisible ? 'Hide' : 'Show'} ${label.toLowerCase()}`}
+          disabled={props.editable === false}
+          onPress={() => setIsVisible((previous) => !previous)}
+          style={styles.visibilityButton}
+        >
+          <Feather name={isVisible ? 'eye-off' : 'eye'} size={20} color={theme.colors.text.secondary} />
+        </Pressable>
+      }
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: theme.colors.background.screen,
-  },
-
-  content: {
-    flexGrow: 1,
+  error: { color: theme.colors.semantic.danger.main },
+  visibilityButton: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: theme.spacing.lg,
-    gap: theme.spacing.lg,
-  },
-
-  header: {
-    gap: theme.spacing.xs,
-  },
-
-  subtitle: {
-    color: theme.colors.text.secondary,
-  },
-
-  form: {
-    gap: theme.spacing.md,
-  },
-
-  submitError: {
-    color: theme.colors.semantic.danger.main,
-    textAlign: 'center',
-  },
-
-  eyeButton: {
-    padding: theme.spacing.xs,
-  },
-
-  successContainer: {
-    gap: theme.spacing.md,
-  },
-
-  successTitle: {
-    color: theme.colors.semantic.success.main,
   },
 });
