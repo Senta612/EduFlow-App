@@ -3,6 +3,14 @@
     "name": "EduFlow",
     "slug": "eduflow",
     "version": "1.0.0",
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/bb5d5924-3751-466a-9583-fa9e89d5b391",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    },
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "eduflow",

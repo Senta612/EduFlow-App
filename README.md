@@ -31,6 +31,21 @@ In Supabase Auth → URL Configuration, allow `eduflow://reset-password` for nat
 
 To smoke-test a release, request a link from **Forgot password?** using a test account. Open the email link on a device with a development or release build, set a new password, and sign in with it. Repeat with the app already open, then open the used email link and confirm that it offers to send a new one.
 
+## Over-the-air updates
+
+Before building or publishing, verify the target EAS environment has the intended Supabase and payment configuration. Start with the public variables in `.env.example` and include any WhatsApp overrides used by that environment. Expo inlines `EXPO_PUBLIC_*` values into the app bundle.
+
+Create an internal Android APK and install it on a test device. For the first OTA test, make a small, visible JavaScript change and publish it to `preview`:
+
+```bash
+eas build --profile preview --platform android
+eas update --channel preview --environment preview --platform android --message "Verify Android OTA delivery"
+```
+
+Open the APK with a network connection to let it download the update, then close and reopen it. Confirm the change appears without reinstalling, and smoke-test sign-in and navigation. Use matching `production` channel and environment settings for approved releases. Monitor the rollout in the Expo dashboard and roll back to the last working update if needed.
+
+Users need to install an OTA-enabled build once. If a native dependency or native configuration change produces a new runtime fingerprint, ship a new native build for that runtime before publishing updates to it.
+
 ## Get a fresh project
 
 When you're ready, run:
