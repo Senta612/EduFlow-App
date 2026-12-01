@@ -27,7 +27,8 @@ const FRIENDLY_AUTH_MESSAGES: Record<AuthErrorKind, string> = {
   invalid_credentials: 'Email or password is incorrect.',
   weak_password: 'That password is too weak. Please choose a stronger one.',
   rate_limit: 'Too many attempts. Please wait a moment and try again.',
-  network: 'Something went wrong. Please try again.',
+  network:
+    'Cannot connect to the sign-in service. Check your internet connection and verify the Supabase project URL and status.',
   unknown: 'Something went wrong. Please try again.',
 };
 
