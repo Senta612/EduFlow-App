@@ -78,3 +78,23 @@ export function takeNativePasswordRecoveryLink(id: string | undefined): Password
   pendingLink = undefined;
   return link;
 }
+
+let pendingWebLink: PasswordRecoveryLink | undefined;
+
+export function captureWebPasswordRecoveryLink(href: string): boolean {
+  const url = new URL(href);
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return false;
+
+  const redirectUrl = new URL(PASSWORD_RESET_PATH, url.origin).href;
+  const link = parsePasswordRecoveryLink(href, redirectUrl);
+  if (!link || link.kind === 'missing') return false;
+
+  pendingWebLink = link;
+  return true;
+}
+
+export function takeWebPasswordRecoveryLink(): PasswordRecoveryLink {
+  const link = pendingWebLink;
+  pendingWebLink = undefined;
+  return link ?? { kind: 'missing' };
+}

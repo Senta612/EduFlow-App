@@ -3,9 +3,11 @@ import { test } from 'node:test';
 
 import {
   captureNativePasswordRecoveryLink,
+  captureWebPasswordRecoveryLink,
   parsePasswordRecoveryLink,
   PASSWORD_RESET_REDIRECT_URL,
   takeNativePasswordRecoveryLink,
+  takeWebPasswordRecoveryLink,
 } from '../src/services/password-recovery-link.ts';
 
 const fragment = '#access_token=sample%2Baccess&refresh_token=sample-refresh&type=recovery';
@@ -71,4 +73,12 @@ test('uses the most recent native link when a second link arrives before the scr
   const second = new URL(captureNativePasswordRecoveryLink(PASSWORD_RESET_REDIRECT_URL + '#error_code=otp_expired'), 'https://edu.example');
   assert.deepEqual(takeNativePasswordRecoveryLink(first.searchParams.get('attempt') ?? undefined), { kind: 'missing' });
   assert.deepEqual(takeNativePasswordRecoveryLink(second.searchParams.get('attempt') ?? undefined), { kind: 'expired' });
+});
+
+test('hands off a web callback once and leaves unrelated URLs alone', () => {
+  assert.equal(captureWebPasswordRecoveryLink('https://edu.example/login' + fragment), false);
+  assert.deepEqual(takeWebPasswordRecoveryLink(), { kind: 'missing' });
+  assert.equal(captureWebPasswordRecoveryLink('https://edu.example/reset-password' + fragment), true);
+  assert.deepEqual(takeWebPasswordRecoveryLink(), expectedLink);
+  assert.deepEqual(takeWebPasswordRecoveryLink(), { kind: 'missing' });
 });

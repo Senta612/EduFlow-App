@@ -11,12 +11,11 @@ import { Input } from '@/components/ui/Input';
 import { Text } from '@/components/ui/Text';
 import { useAuth } from '@/hooks/useAuth';
 import {
-  parsePasswordRecoveryLink,
   takeNativePasswordRecoveryLink,
+  takeWebPasswordRecoveryLink,
   type PasswordRecoveryLink,
 } from '@/services/password-recovery-link';
 import {
-  getPasswordResetRedirectUrl,
   verifyPasswordRecovery,
   type RecoveryVerification,
 } from '@/services/password-recovery.service';
@@ -39,20 +38,6 @@ const LINK_FAILURE = {
     description: 'The link may be incomplete or already used. Request a new one to continue.',
   },
 };
-
-function readRecoveryLink(attempt: string | undefined): PasswordRecoveryLink {
-  if (Platform.OS !== 'web' || typeof window === 'undefined') {
-    return takeNativePasswordRecoveryLink(attempt);
-  }
-
-  const link = parsePasswordRecoveryLink(window.location.href, getPasswordResetRedirectUrl());
-  if (link && link.kind !== 'missing') {
-    // Keep credentials out of browser history once this screen has read them.
-    window.history.replaceState(window.history.state, '', window.location.pathname);
-    router.setParams({ '#': undefined });
-  }
-  return link ?? { kind: 'missing' };
-}
 
 export default function ResetPasswordScreen() {
   const { attempt } = useLocalSearchParams<{ attempt?: string }>();
@@ -83,7 +68,9 @@ function ResetPasswordAttempt({ attempt }: { attempt?: string }) {
   });
 
   useEffect(() => {
-    const current = verification.current ??= { link: readRecoveryLink(attempt) };
+    const current = verification.current ??= {
+      link: Platform.OS === 'web' ? takeWebPasswordRecoveryLink() : takeNativePasswordRecoveryLink(attempt),
+    };
     if (current.link.kind !== 'recovery') {
       setStatus({ kind: current.link.kind });
       return;
