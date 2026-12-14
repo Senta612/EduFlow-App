@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import { supabase } from '@/lib/supabase';
+import { notificationService } from './notification.service';
 
 const LOCAL_PUSH_TOKEN_KEY = '@eduflow_device_push_token';
 const CACHED_STUDENT_TOKENS_PREFIX = '@eduflow_cached_push_tokens_';
@@ -27,18 +28,10 @@ class PushTokenService {
     }
 
     try {
-      const Notifications = require('expo-notifications');
-      const { status: existingStatus } = await Notifications.getPermissionsAsync();
-      let finalStatus = existingStatus;
-
-      if (existingStatus !== 'granted') {
-        const { status } = await Notifications.requestPermissionsAsync();
-        finalStatus = status;
-      }
-
-      if (finalStatus !== 'granted') {
+      if (!(await notificationService.requestPermissions())) {
         return null;
       }
+      const Notifications = require('expo-notifications');
 
       const projectId =
         Constants?.expoConfig?.extra?.eas?.projectId ||

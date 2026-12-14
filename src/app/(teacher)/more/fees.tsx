@@ -6,6 +6,8 @@ import {
   Pressable,
   TextInput,
   Modal,
+  KeyboardAvoidingView,
+  Platform,
   Alert,
   Linking,
   ActivityIndicator,
@@ -21,6 +23,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { SuccessModal } from '@/components/ui/SuccessModal';
 import { useAuth } from '@/hooks/useAuth';
 import { useSubscription } from '@/hooks/useSubscription';
 import { useTeacherPreferences } from '@/providers';
@@ -63,6 +66,7 @@ export default function TeacherFeesScreen() {
   const [paymentMonth, setPaymentMonth] = useState('');
   const [paymentRemarks, setPaymentRemarks] = useState('');
   const [isSubmittingPayment, setIsSubmittingPayment] = useState(false);
+  const [recordedPayment, setRecordedPayment] = useState<FeePayment | null>(null);
 
   // Configure Batch Fee Modal
   const [isConfigModalVisible, setIsConfigModalVisible] = useState(false);
@@ -176,7 +180,7 @@ export default function TeacherFeesScreen() {
           teacherName: profile?.full_name || undefined,
         });
       } else {
-        Alert.alert('Payment Recorded', `Payment of ₹${amountNum} recorded successfully. Receipt #${newPayment.receiptNumber}`);
+        setRecordedPayment(newPayment);
       }
     } catch (e) {
       if ((e as Error)?.message === 'SUBSCRIPTION_EXPIRED' || (e as any)?.code === 'SUBSCRIPTION_EXPIRED') {
@@ -312,13 +316,15 @@ export default function TeacherFeesScreen() {
                 setIsPaymentConfigModalVisible(true);
               }}
               hitSlop={8}
-              accessibilityLabel="Setup UPI & Online Fee Portal"
+              accessibilityRole="button"
+              accessibilityLabel="Manage UPI and fee portal"
             >
               <Feather
                 name="credit-card"
-                size={17}
+                size={15}
                 color={paymentConfig?.isEnabled ? '#16A34A' : theme.colors.primary.main}
               />
+              <Text style={styles.configBtnLabel}>UPI</Text>
             </Pressable>
             <Pressable
               style={styles.configBtn}
@@ -330,9 +336,11 @@ export default function TeacherFeesScreen() {
                 setIsConfigModalVisible(true);
               }}
               hitSlop={8}
-              accessibilityLabel="Configure Batch Tuition Fees"
+              accessibilityRole="button"
+              accessibilityLabel="Edit batch tuition fees"
             >
-              <Feather name="sliders" size={17} color={theme.colors.primary.main} />
+              <Feather name="edit-2" size={15} color={theme.colors.primary.main} />
+              <Text style={styles.configBtnLabel}>Fees</Text>
             </Pressable>
           </View>
         }
@@ -773,7 +781,10 @@ export default function TeacherFeesScreen() {
         animationType="slide"
         onRequestClose={() => setIsPaymentModalVisible(false)}
       >
-        <View style={styles.modalOverlay}>
+        <KeyboardAvoidingView
+          style={styles.modalOverlay}
+          behavior={Platform.select({ ios: 'padding', android: 'height' })}
+        >
           <View style={styles.modalContainer}>
             <View style={styles.modalHeader}>
               <View>
@@ -793,7 +804,12 @@ export default function TeacherFeesScreen() {
               </Pressable>
             </View>
 
-            <ScrollView showsVerticalScrollIndicator={false} style={styles.modalBody}>
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
+              style={styles.modalBody}
+            >
               {/* Amount */}
               <View style={styles.formGroup}>
                 <Text variant="label" style={styles.formLabel}>
@@ -880,8 +896,22 @@ export default function TeacherFeesScreen() {
               />
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
+
+      {recordedPayment && (
+        <SuccessModal
+          visible
+          onClose={() => setRecordedPayment(null)}
+          title="Payment recorded"
+          subtitle={recordedPayment.studentName}
+          stats={[
+            { label: 'Amount received', value: `₹${recordedPayment.amount.toLocaleString('en-IN')}`, variant: 'success' },
+            { label: 'Receipt number', value: recordedPayment.receiptNumber },
+          ]}
+          primaryAction={{ title: 'Done', onPress: () => setRecordedPayment(null) }}
+        />
+      )}
 
       {/* Configure Batch Fee Modal */}
       <Modal
@@ -1030,12 +1060,19 @@ const styles = StyleSheet.create({
     lineHeight: 16,
   },
   configBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    minHeight: 44,
+    paddingHorizontal: 9,
+    borderRadius: 12,
     backgroundColor: theme.colors.primary.bg,
+    flexDirection: 'row',
+    gap: 5,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  configBtnLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: theme.colors.primary.main,
   },
   upiBannerCard: {
     borderRadius: 14,

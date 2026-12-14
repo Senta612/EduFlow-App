@@ -63,7 +63,7 @@ export const StudentFeeModal: React.FC<StudentFeeModalProps> = ({
 
   const isPaid = feeStatus === 'paid';
   const isFree = feeStatus === 'free';
-  const teacherUpi = teacherPaymentConfig?.upiId || '';
+  const teacherUpi = teacherPaymentConfig?.upiId?.trim() || '';
   const teacherPayee = teacherPaymentConfig?.payeeName || instituteName || 'Tuition Academy';
   const teacherPhone = teacherPaymentConfig?.phoneNumber || '';
 
@@ -317,10 +317,18 @@ export const StudentFeeModal: React.FC<StudentFeeModalProps> = ({
                 ) : null}
 
                 {/* If Due / Pending / Overdue, show payment options */}
-                {!isPaid && !isFree ? (
+                {!isPaid && !isFree && !qrImageUri ? (
+                  <Card variant="outlined" padding="lg" style={styles.qrCard}>
+                    <Text style={styles.qrCardTitle}>Online payment unavailable</Text>
+                    <Text style={styles.qrCardSubtitle}>
+                      Your teacher hasn’t added a UPI ID or QR code. Contact your teacher for payment options.
+                    </Text>
+                  </Card>
+                ) : null}
+                {!isPaid && !isFree && qrImageUri ? (
                   <>
                     {/* Pay with UPI App Direct Button */}
-                    <TouchableOpacity
+                    {teacherUpi ? <TouchableOpacity
                       style={styles.payUpiButton}
                       onPress={handleOpenUpiApp}
                       activeOpacity={0.85}
@@ -329,7 +337,7 @@ export const StudentFeeModal: React.FC<StudentFeeModalProps> = ({
                       <Text style={styles.payUpiButtonText}>
                         Pay ₹{dueAmount.toLocaleString()} via UPI App (GPay / PhonePe / Paytm)
                       </Text>
-                    </TouchableOpacity>
+                    </TouchableOpacity> : null}
 
                     {/* QR Code Presentation */}
                     {qrImageUri ? (

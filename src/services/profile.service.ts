@@ -1,17 +1,14 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import type { User } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
 import type { Profile, UserRole } from '@/types/profile';
 
 const PROFILE_STORAGE_PREFIX = '@eduflow_custom_profile_';
 
 export const profileService = {
-  async getCurrentProfile(): Promise<Profile | null> {
-    const {
-      data: { user },
-      error: userError,
-    } = await supabase.auth.getUser();
-
-    if (userError || !user) {
+  async getCurrentProfile(sessionUser?: User): Promise<Profile | null> {
+    const user = sessionUser ?? (await supabase.auth.getUser()).data.user;
+    if (!user) {
       return null;
     }
 

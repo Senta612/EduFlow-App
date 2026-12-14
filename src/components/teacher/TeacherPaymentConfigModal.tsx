@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { TeacherPaymentConfig } from '@/types/fee';
 import { theme } from '@/theme';
 
@@ -113,16 +114,16 @@ export const TeacherPaymentConfigModal: React.FC<TeacherPaymentConfigModalProps>
     }
   };
 
-  // Preview generated QR URL
+  const previewUpiId = upiId.trim();
   const previewUpiUrl = `upi://pay?pa=${encodeURIComponent(
-    upiId.trim() || 'teacher@upi',
+    previewUpiId,
   )}&pn=${encodeURIComponent(
     payeeName.trim() || 'Tuition Classes',
   )}&am=1500&cu=INR&tn=Tuition%20Fee`;
 
-  const dynamicQrPreviewUrl = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=8&data=${encodeURIComponent(
-    previewUpiUrl,
-  )}`;
+  const previewQrUrl = qrCodeUrl || (previewUpiId
+    ? `https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=8&data=${encodeURIComponent(previewUpiUrl)}`
+    : undefined);
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -302,7 +303,7 @@ export const TeacherPaymentConfigModal: React.FC<TeacherPaymentConfigModalProps>
                       </View>
                       <Text style={styles.uploadQrTitle}>Upload Custom QR Code Screenshot</Text>
                       <Text style={styles.uploadQrSubtitle}>
-                        PNG, JPG from gallery • Auto-generates if left blank
+                        PNG or JPG. A UPI ID can also generate a QR code.
                       </Text>
                     </Pressable>
                   )}
@@ -321,6 +322,14 @@ export const TeacherPaymentConfigModal: React.FC<TeacherPaymentConfigModalProps>
                   />
                 </View>
               </>
+            ) : !previewQrUrl ? (
+              <EmptyState
+                icon="credit-card"
+                title="No payment details"
+                description="Add a UPI ID or upload a QR code to preview student payment options."
+                actionLabel="Add payment details"
+                onAction={() => setActiveTab('details')}
+              />
             ) : (
               /* Student Preview Tab */
               <View style={styles.previewContainer}>
@@ -350,7 +359,7 @@ export const TeacherPaymentConfigModal: React.FC<TeacherPaymentConfigModalProps>
                   {/* QR Box in Preview */}
                   <View style={styles.previewQrWrapper}>
                     <Image
-                      source={{ uri: qrCodeUrl || dynamicQrPreviewUrl }}
+                      source={{ uri: previewQrUrl }}
                       style={styles.previewQrImage}
                       resizeMode="contain"
                     />
@@ -375,10 +384,10 @@ export const TeacherPaymentConfigModal: React.FC<TeacherPaymentConfigModalProps>
 
                   {/* Mock Action Buttons */}
                   <View style={styles.previewButtonsColumn}>
-                    <View style={styles.mockPayBtn}>
+                    {previewUpiId ? <View style={styles.mockPayBtn}>
                       <Feather name="send" size={15} color="#FFFFFF" />
                       <Text style={styles.mockPayBtnText}>Pay via UPI App</Text>
-                    </View>
+                    </View> : null}
                     <View style={styles.mockWhatsappBtn}>
                       <Feather name="message-circle" size={15} color="#166534" />
                       <Text style={styles.mockWhatsappBtnText}>Share Screenshot on WhatsApp</Text>

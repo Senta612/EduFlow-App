@@ -34,12 +34,11 @@ export class DuplicateTransactionError extends Error {
 
 class PaymentService {
   /**
-   * Return configured UPI credentials from environment or defaults
-   * Never hardcodes private bank passwords or pins
+   * Return the official EduFlow subscription payment details.
    */
   getUpiConfig(): UpiConfig {
     return {
-      upiId: process.env.EXPO_PUBLIC_UPI_ID || 'eduflow@bank',
+      upiId: 'parthivsenta@oksbi',
       payeeName: process.env.EXPO_PUBLIC_UPI_PAYEE_NAME || 'EduFlow Education',
     };
   }

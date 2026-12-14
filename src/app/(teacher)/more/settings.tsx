@@ -33,6 +33,8 @@ export default function TeacherSettingsScreen() {
   const { signOut } = useAuth();
   const {
     isFeeStatusEnabled,
+    isLoadingPreferences,
+    isSavingFeeStatus,
     setFeeStatusEnabled,
     paymentConfig,
     updatePaymentConfig,
@@ -296,6 +298,7 @@ export default function TeacherSettingsScreen() {
               </View>
               <Switch
                 value={isFeeStatusEnabled}
+                disabled={isLoadingPreferences || isSavingFeeStatus}
                 onValueChange={setFeeStatusEnabled}
                 trackColor={{
                   false: '#CBD5E1',

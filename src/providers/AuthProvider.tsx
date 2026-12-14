@@ -42,134 +42,79 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   useEffect(() => {
     let mounted = true;
+    let authRevision = 0;
 
-    const initializeAuth = async () => {
+    const restoreSession = async (nextSession: Session | null, revision: number) => {
+      const nextUser = nextSession?.user ?? null;
       try {
-        const {
-          data: { session: currentSession },
-        } = await supabase.auth.getSession();
-
-        if (!mounted) {
+        if (nextUser) {
+          if (activeUserIdRef.current !== nextUser.id) {
+            const nextProfile = await profileService.getCurrentProfile(nextUser);
+            if (!mounted || revision !== authRevision) return;
+            setProfile(nextProfile);
+            activeUserIdRef.current = nextUser.id;
+          }
+          setSession(nextSession);
+          setUser(nextUser);
+          setStudentSession(null);
           return;
         }
 
-        const currentUser = currentSession?.user ?? null;
-        setSession(currentSession);
-        setUser(currentUser);
-
-        if (currentUser) {
-          activeUserIdRef.current = currentUser.id;
-          try {
-            const currentProfile = await profileService.getCurrentProfile();
-            if (mounted) {
-              setProfile(currentProfile);
-            }
-          } catch (error) {
-            console.error('Failed to load profile:', error);
-            if (mounted) {
-              setProfile(null);
-            }
-          }
-        } else {
-          // Check for active local passwordless student session
-          const activeStudent = await StudentService.getActiveSession();
-          if (activeStudent && mounted) {
-            setStudentSession(activeStudent);
-            activeUserIdRef.current = activeStudent.studentId;
-            setProfile({
-              id: activeStudent.studentId,
-              role: 'student',
-              full_name: activeStudent.name,
-              email: activeStudent.email,
-              phone: activeStudent.parentPhone,
-              institute_name: activeStudent.batchName,
-              created_at: activeStudent.joinedAt,
-              updated_at: activeStudent.joinedAt,
-            });
-          } else if (mounted) {
-            activeUserIdRef.current = null;
-            setProfile(null);
-            setStudentSession(null);
-          }
-        }
+        const nextStudent = await StudentService.getActiveSession();
+        if (!mounted || revision !== authRevision) return;
+        setSession(null);
+        setUser(null);
+        setStudentSession(nextStudent);
+        activeUserIdRef.current = nextStudent?.studentId ?? null;
+        setProfile(nextStudent ? {
+          id: nextStudent.studentId,
+          role: 'student',
+          full_name: nextStudent.name,
+          email: nextStudent.email,
+          phone: nextStudent.parentPhone,
+          institute_name: nextStudent.batchName,
+          created_at: nextStudent.joinedAt,
+          updated_at: nextStudent.joinedAt,
+        } : null);
       } catch (error) {
-        console.error('Failed to initialize auth:', error);
+        console.error('Failed to restore session:', error);
+        if (mounted && revision === authRevision) {
+          setSession(nextSession);
+          setUser(nextUser);
+          setStudentSession(null);
+          setProfile(null);
+          activeUserIdRef.current = null;
+        }
       } finally {
-        if (mounted) {
+        if (mounted && revision === authRevision) {
           setIsLoading(false);
         }
       }
     };
 
-    initializeAuth();
+    const initialRevision = authRevision;
+    void supabase.auth.getSession().then(({ data }) => {
+      if (mounted && initialRevision === authRevision) {
+        void restoreSession(data.session, initialRevision);
+      }
+    }).catch((error) => {
+      console.error('Failed to read saved session:', error);
+      if (mounted && initialRevision === authRevision) {
+        void restoreSession(null, initialRevision);
+      }
+    });
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange(async (event, newSession) => {
-      if (!mounted) {
-        return;
-      }
-
-      const newUser = newSession?.user ?? null;
-
-      // When signed out or no session exists
-      if (event === 'SIGNED_OUT' || !newSession || !newUser) {
-        const activeStudent = await StudentService.getActiveSession();
-        if (activeStudent && mounted) {
-          setStudentSession(activeStudent);
-          activeUserIdRef.current = activeStudent.studentId;
-          setProfile({
-            id: activeStudent.studentId,
-            role: 'student',
-            full_name: activeStudent.name,
-            email: activeStudent.email,
-            phone: activeStudent.parentPhone,
-            institute_name: activeStudent.batchName,
-            created_at: activeStudent.joinedAt,
-            updated_at: activeStudent.joinedAt,
-          });
-          setIsLoading(false);
-          return;
+    } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (event === 'INITIAL_SESSION') return;
+      const revision = ++authRevision;
+      // Run profile and storage work outside Supabase's auth callback.
+      setTimeout(() => {
+        if (mounted && revision === authRevision) {
+          void restoreSession(nextSession, revision);
         }
-
-        activeUserIdRef.current = null;
-        setSession(null);
-        setUser(null);
-        setStudentSession(null);
-        setProfile(null);
-        setIsLoading(false);
-        return;
-      }
-
-      setSession(newSession);
-      setUser(newUser);
-      setStudentSession(null);
-
-      // On TOKEN_REFRESHED, if active user ID has not changed, avoid re-fetching profile
-      if (event === 'TOKEN_REFRESHED' && activeUserIdRef.current === newUser.id) {
-        setIsLoading(false);
-        return;
-      }
-
-      // Fetch or update profile if user changed
-      if (activeUserIdRef.current !== newUser.id) {
-        try {
-          const currentProfile = await profileService.getCurrentProfile();
-          if (mounted) {
-            activeUserIdRef.current = newUser.id;
-            setProfile(currentProfile);
-          }
-        } catch (error) {
-          console.error('Failed to load profile:', error);
-          if (mounted) {
-            setProfile(null);
-          }
-        }
-      }
-
-      if (mounted) {
-        setIsLoading(false);
-      }
+      }, 0);
     });
 
     return () => {

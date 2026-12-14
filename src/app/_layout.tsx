@@ -1,6 +1,6 @@
-import { useEffect } from 'react';
-import { Stack, useRouter, useSegments } from 'expo-router';
-import { View, ActivityIndicator } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { SplashScreen, Stack, useRouter, useSegments } from 'expo-router';
+import { View, ActivityIndicator, Platform } from 'react-native';
 
 import { useAuth } from '@/hooks/useAuth';
 import { AuthProvider, TeacherPreferencesProvider } from '@/providers';
@@ -8,42 +8,38 @@ import { LanguageProvider } from '@/i18n';
 import { notificationService } from '@/services/notifications/notification.service';
 import { theme } from '@/theme';
 
+if (Platform.OS !== 'web') {
+  void SplashScreen.preventAutoHideAsync().catch(() => {});
+}
+
 function RootNavigator() {
   const { user, studentSession, profile, isLoading } = useAuth();
   const segments = useSegments();
   const router = useRouter();
+  const askedForNotifications = useRef(false);
+  const inAuthGroup = segments[0] === '(auth)';
+  const inPasswordRecovery = inAuthGroup &&
+    (segments[1] === 'reset-password' || segments[1] === 'forgot-password');
+  const role = studentSession ? 'student' : profile?.role ??
+    (user ? (user.user_metadata?.role === 'student' ? 'student' : 'teacher') : undefined);
+  const destination = role === 'student' ? '(student)' : role ? '(teacher)' : '(auth)';
+  const onDestination = segments[0] === destination;
 
   useEffect(() => {
-    const inPasswordRecovery = segments[0] === '(auth)' &&
-      (segments[1] === 'reset-password' || segments[1] === 'forgot-password');
-
-    if (isLoading || inPasswordRecovery) {
+    if (isLoading) return;
+    if (!onDestination && !inPasswordRecovery) {
+      const href = destination === '(auth)' ? '/(auth)/login' : `/${destination}` as const;
+      router.replace(href);
       return;
     }
-
-    const inAuthGroup = segments[0] === '(auth)';
-    const inTeacherGroup = segments[0] === '(teacher)';
-    const inStudentGroup = segments[0] === '(student)';
-
-    const isAuthenticated = Boolean(user) || Boolean(studentSession);
-    const role = profile?.role || (studentSession ? 'student' : undefined);
-
-    if (!isAuthenticated) {
-      if (!inAuthGroup) {
-        router.replace('/(auth)/login');
-      }
-    } else {
-      if (role === 'teacher') {
-        if (!inTeacherGroup) {
-          router.replace('/(teacher)');
-        }
-      } else if (role === 'student') {
-        if (!inStudentGroup) {
-          router.replace('/(student)');
-        }
+    if (Platform.OS !== 'web') {
+      void SplashScreen.hideAsync().catch(() => {});
+      if (!inPasswordRecovery && destination !== '(auth)' && !askedForNotifications.current) {
+        askedForNotifications.current = true;
+        void notificationService.requestPermissions();
       }
     }
-  }, [user, studentSession, profile, isLoading, segments, router]);
+  }, [destination, inPasswordRecovery, isLoading, onDestination, router]);
 
   // Senior Pattern: Listen for notification click responses and cold-start launches
   useEffect(() => {

@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   BatchFeeConfig,
   FeePayment,
@@ -439,19 +440,26 @@ export class FeesService {
       ...config,
       updatedAt: new Date().toISOString(),
     };
-    await setStored(STORAGE_KEYS.TEACHER_PAYMENT_CONFIG, updated);
-
-    // Sync fee tracking toggle
+    const entries: [string, string][] = [
+      [STORAGE_KEYS.TEACHER_PAYMENT_CONFIG, JSON.stringify(updated)],
+    ];
     if (updated.isEnabled) {
-      await setStored(STORAGE_KEYS.FEE_STATUS_ENABLED, 'true');
+      entries.push([STORAGE_KEYS.FEE_STATUS_ENABLED, 'true']);
     }
+    await AsyncStorage.multiSet(entries);
 
     return updated;
   }
 
   async isFeeStatusEnabled(): Promise<boolean> {
-    const raw = await getStored<string>(STORAGE_KEYS.FEE_STATUS_ENABLED, 'false');
-    return raw === 'true';
+    const saved = await getStored<boolean | string | null>(STORAGE_KEYS.FEE_STATUS_ENABLED, null);
+    return saved === null
+      ? (await this.getPaymentConfig()).isEnabled
+      : saved === true || saved === 'true';
+  }
+
+  async setFeeStatusEnabled(enabled: boolean): Promise<void> {
+    await AsyncStorage.setItem(STORAGE_KEYS.FEE_STATUS_ENABLED, JSON.stringify(enabled));
   }
 }
 

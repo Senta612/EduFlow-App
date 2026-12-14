@@ -143,15 +143,18 @@ function mapDayToWeekday(dayStr: string): number | null {
 }
 
 export class NotificationService {
-  private isInitialized = false;
+  private initialization?: Promise<void>;
+  private permissionRequest?: Promise<boolean>;
 
   /**
    * Initializes notification channels for Android 8.0+ safely
    */
-  async init(): Promise<void> {
-    if (this.isInitialized) return;
-    this.isInitialized = true;
+  init(): Promise<void> {
+    this.initialization ??= this.configureChannels();
+    return this.initialization;
+  }
 
+  private async configureChannels(): Promise<void> {
     const native = getNativeNotifications();
     if (!native || Platform.OS !== 'android') return;
 
@@ -188,7 +191,14 @@ export class NotificationService {
   /**
    * Request native system notification permissions (safe in Expo Go, Dev Builds & Web)
    */
-  async requestPermissions(): Promise<boolean> {
+  requestPermissions(): Promise<boolean> {
+    this.permissionRequest ??= this.requestNativePermissions().finally(() => {
+      this.permissionRequest = undefined;
+    });
+    return this.permissionRequest;
+  }
+
+  private async requestNativePermissions(): Promise<boolean> {
     const native = getNativeNotifications();
     if (!native) {
       // In Expo Go or Web where native module is unavailable, treat permissions as granted for in-app inbox
@@ -197,15 +207,10 @@ export class NotificationService {
 
     try {
       await this.init();
-      const { status: existingStatus } = await native.getPermissionsAsync();
-      let finalStatus = existingStatus;
-
-      if (existingStatus !== 'granted') {
-        const { status } = await native.requestPermissionsAsync();
-        finalStatus = status;
-      }
-
-      return finalStatus === 'granted';
+      const existing = await native.getPermissionsAsync();
+      if (existing.granted) return true;
+      if (!existing.canAskAgain) return false;
+      return (await native.requestPermissionsAsync()).granted;
     } catch (e) {
       console.warn('Notification permission request error:', e);
       return false;

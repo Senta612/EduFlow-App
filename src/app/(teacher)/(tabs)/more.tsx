@@ -35,7 +35,8 @@ export default function TeacherMoreScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { profile, user, signOut } = useAuth();
-  const { isFeeStatusEnabled, setFeeStatusEnabled } = useTeacherPreferences();
+  const { isFeeStatusEnabled, isLoadingPreferences, isSavingFeeStatus, setFeeStatusEnabled } =
+    useTeacherPreferences();
   const { t } = useTranslation();
   const { isPro, isTrial, isExpired, daysRemaining } = useSubscription();
   const [isSignOutModalVisible, setIsSignOutModalVisible] = useState(false);
@@ -257,6 +258,7 @@ export default function TeacherMoreScreen() {
                     </View>
                     <Switch
                       value={isFeeStatusEnabled}
+                      disabled={isLoadingPreferences || isSavingFeeStatus}
                       onValueChange={setFeeStatusEnabled}
                       trackColor={{
                         false: '#CBD5E1',

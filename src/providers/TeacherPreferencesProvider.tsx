@@ -3,17 +3,18 @@ import React, {
   useContext,
   useState,
   useEffect,
+  useRef,
   ReactNode,
   useCallback,
 } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { STORAGE_KEYS } from '@/services/teacher/storage.keys';
+import { Alert } from 'react-native';
 import { TeacherPaymentConfig } from '@/types/fee';
 import { feesService } from '@/services/teacher/fees.service';
 
 interface TeacherPreferencesContextValue {
   isFeeStatusEnabled: boolean;
   isLoadingPreferences: boolean;
+  isSavingFeeStatus: boolean;
   paymentConfig: TeacherPaymentConfig | null;
   setFeeStatusEnabled: (enabled: boolean) => Promise<void>;
   toggleFeeStatusEnabled: () => Promise<void>;
@@ -33,19 +34,17 @@ export function TeacherPreferencesProvider({
   const [isFeeStatusEnabled, setIsFeeStatusEnabledState] = useState<boolean>(false);
   const [paymentConfig, setPaymentConfig] = useState<TeacherPaymentConfig | null>(null);
   const [isLoadingPreferences, setIsLoadingPreferences] = useState<boolean>(true);
+  const [isSavingFeeStatus, setIsSavingFeeStatus] = useState(false);
+  const savingFeeStatus = useRef(false);
 
   const loadPreferences = useCallback(async () => {
     try {
-      const [storedFeeEnabled, pConfig] = await Promise.all([
-        AsyncStorage.getItem(STORAGE_KEYS.FEE_STATUS_ENABLED),
+      const [feeEnabled, pConfig] = await Promise.all([
+        feesService.isFeeStatusEnabled(),
         feesService.getPaymentConfig(),
       ]);
 
-      if (storedFeeEnabled !== null) {
-        setIsFeeStatusEnabledState(storedFeeEnabled === 'true');
-      } else if (pConfig?.isEnabled) {
-        setIsFeeStatusEnabledState(true);
-      }
+      setIsFeeStatusEnabledState(feeEnabled);
       setPaymentConfig(pConfig);
     } catch (err) {
       console.warn('Failed to load teacher fee status preference:', err);
@@ -59,21 +58,20 @@ export function TeacherPreferencesProvider({
   }, [loadPreferences]);
 
   const setFeeStatusEnabled = useCallback(async (enabled: boolean) => {
-    setIsFeeStatusEnabledState(enabled);
+    if (savingFeeStatus.current) return;
+    savingFeeStatus.current = true;
+    setIsSavingFeeStatus(true);
     try {
-      await AsyncStorage.setItem(
-        STORAGE_KEYS.FEE_STATUS_ENABLED,
-        enabled ? 'true' : 'false',
-      );
-      if (paymentConfig) {
-        const updatedConfig = { ...paymentConfig, isEnabled: enabled };
-        setPaymentConfig(updatedConfig);
-        await feesService.savePaymentConfig(updatedConfig);
-      }
+      await feesService.setFeeStatusEnabled(enabled);
+      setIsFeeStatusEnabledState(enabled);
     } catch (err) {
       console.warn('Failed to persist fee status preference:', err);
+      Alert.alert('Could not save fee status', 'Please try changing the setting again.');
+    } finally {
+      savingFeeStatus.current = false;
+      setIsSavingFeeStatus(false);
     }
-  }, [paymentConfig]);
+  }, []);
 
   const toggleFeeStatusEnabled = useCallback(async () => {
     const nextVal = !isFeeStatusEnabled;
@@ -81,11 +79,11 @@ export function TeacherPreferencesProvider({
   }, [isFeeStatusEnabled, setFeeStatusEnabled]);
 
   const updatePaymentConfig = useCallback(async (config: TeacherPaymentConfig) => {
-    setPaymentConfig(config);
-    if (config.isEnabled) {
+    const saved = await feesService.savePaymentConfig(config);
+    setPaymentConfig(saved);
+    if (saved.isEnabled) {
       setIsFeeStatusEnabledState(true);
     }
-    await feesService.savePaymentConfig(config);
   }, []);
 
   return (
@@ -93,6 +91,7 @@ export function TeacherPreferencesProvider({
       value={{
         isFeeStatusEnabled,
         isLoadingPreferences,
+        isSavingFeeStatus,
         paymentConfig,
         setFeeStatusEnabled,
         toggleFeeStatusEnabled,
