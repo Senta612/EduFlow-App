@@ -76,7 +76,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   const t = useCallback(
     (keyPath: string, params?: Record<string, string | number>): string => {
       const keys = keyPath.split('.');
-      let currentObj: any = dictionaries[language];
+      let currentObj: any = dictionaries[language]; 
       let fallbackObj: any = dictionaries.en;
 
       // Traverse current language dictionary

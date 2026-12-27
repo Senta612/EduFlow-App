@@ -85,6 +85,13 @@ export default function StudentMaterialsScreen() {
     });
   }, [materials, selectedFilter, searchQuery]);
 
+  const showOpenError = (item: StudentMaterialItemView, retry: () => void) => {
+    Alert.alert('Could not open file', item.fileName, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Retry', onPress: retry },
+    ]);
+  };
+
   const handleOpenMaterial = async (item: StudentMaterialItemView) => {
     try {
       if (item.fileUrl.startsWith('http://') || item.fileUrl.startsWith('https://')) {
@@ -98,7 +105,7 @@ export default function StudentMaterialsScreen() {
           if (isSharingAvailable) {
             await Sharing.shareAsync(item.fileUrl);
           } else {
-            Alert.alert('Notice', 'Cannot open file on this device directly.');
+            showOpenError(item, () => handleOpenMaterial(item));
           }
         }
       }
@@ -107,7 +114,7 @@ export default function StudentMaterialsScreen() {
       try {
         await Linking.openURL(item.fileUrl);
       } catch {
-        Alert.alert('Preview Error', 'Could not open the selected document.');
+        showOpenError(item, () => handleOpenMaterial(item));
       }
     }
   };
@@ -122,11 +129,10 @@ export default function StudentMaterialsScreen() {
         await WebBrowser.openBrowserAsync(item.fileUrl);
       }
     } catch {
-      Alert.alert('Notice', 'Opening document...');
       try {
         await Linking.openURL(item.fileUrl);
       } catch {
-        // ignore
+        showOpenError(item, () => handleShareOrSave(item));
       }
     }
   };

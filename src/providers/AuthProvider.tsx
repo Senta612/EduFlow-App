@@ -1,7 +1,8 @@
-import { Session, User } from '@supabase/supabase-js';
+import { isAuthRetryableFetchError, Session, User } from '@supabase/supabase-js';
 import {
   createContext,
   ReactNode,
+  useCallback,
   useContext,
   useEffect,
   useRef,
@@ -20,12 +21,15 @@ interface AuthContextValue {
   studentSession: StudentSession | null;
   profile: Profile | null;
   isLoading: boolean;
+  startupError: boolean;
+  retryStartup: () => void;
   loginWithStudentCode: (code: string) => Promise<{ success: boolean; session?: StudentSession; error?: string }>;
   signOut: () => Promise<void>;
   updateProfile: (updates: Partial<Profile>) => Promise<Profile>;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+const SESSION_STARTUP_TIMEOUT_MS = 8000;
 
 interface AuthProviderProps {
   children: ReactNode;
@@ -37,31 +41,53 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const [studentSession, setStudentSession] = useState<StudentSession | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [startupError, setStartupError] = useState(false);
+  const [startupAttempt, setStartupAttempt] = useState(0);
 
   const activeUserIdRef = useRef<string | null>(null);
+  const profileRequestRef = useRef(0);
+
+  const retryStartup = useCallback(() => {
+    setStartupError(false);
+    setIsLoading(true);
+    setStartupAttempt((attempt) => attempt + 1);
+  }, []);
 
   useEffect(() => {
     let mounted = true;
     let authRevision = 0;
+    const timer = setTimeout(() => {
+      if (mounted) setStartupError(true);
+    }, SESSION_STARTUP_TIMEOUT_MS);
 
-    const restoreSession = async (nextSession: Session | null, revision: number) => {
+    const restoreSession = async (
+      nextSession: Session | null,
+      revision: number,
+      sessionUnavailable = false,
+    ) => {
       const nextUser = nextSession?.user ?? null;
       try {
         if (nextUser) {
           if (activeUserIdRef.current !== nextUser.id) {
-            const nextProfile = await profileService.getCurrentProfile(nextUser);
-            if (!mounted || revision !== authRevision) return;
-            setProfile(nextProfile);
+            setProfile(null);
             activeUserIdRef.current = nextUser.id;
+            const request = ++profileRequestRef.current;
+            void profileService.getCurrentProfile(nextUser).then((nextProfile) => {
+              if (mounted && profileRequestRef.current === request) {
+                setProfile(nextProfile);
+              }
+            }).catch((error) => console.warn('Failed to load profile:', error));
           }
           setSession(nextSession);
           setUser(nextUser);
           setStudentSession(null);
+          setStartupError(false);
           return;
         }
 
         const nextStudent = await StudentService.getActiveSession();
         if (!mounted || revision !== authRevision) return;
+        ++profileRequestRef.current;
         setSession(null);
         setUser(null);
         setStudentSession(nextStudent);
@@ -76,6 +102,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
           created_at: nextStudent.joinedAt,
           updated_at: nextStudent.joinedAt,
         } : null);
+        setStartupError(sessionUnavailable && !nextStudent);
       } catch (error) {
         console.error('Failed to restore session:', error);
         if (mounted && revision === authRevision) {
@@ -84,23 +111,25 @@ export function AuthProvider({ children }: AuthProviderProps) {
           setStudentSession(null);
           setProfile(null);
           activeUserIdRef.current = null;
+          setStartupError(true);
         }
       } finally {
         if (mounted && revision === authRevision) {
+          clearTimeout(timer);
           setIsLoading(false);
         }
       }
     };
 
     const initialRevision = authRevision;
-    void supabase.auth.getSession().then(({ data }) => {
+    void supabase.auth.getSession().then(({ data, error }) => {
       if (mounted && initialRevision === authRevision) {
-        void restoreSession(data.session, initialRevision);
+        void restoreSession(data.session, initialRevision, isAuthRetryableFetchError(error));
       }
     }).catch((error) => {
       console.error('Failed to read saved session:', error);
       if (mounted && initialRevision === authRevision) {
-        void restoreSession(null, initialRevision);
+        void restoreSession(null, initialRevision, true);
       }
     });
 
@@ -119,13 +148,15 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
     return () => {
       mounted = false;
+      clearTimeout(timer);
       subscription.unsubscribe();
     };
-  }, []);
+  }, [startupAttempt]);
 
   const loginWithStudentCode = async (code: string) => {
     const res = await StudentService.verifyAndLoginWithInvite(code);
     if (res.success && res.session) {
+      ++profileRequestRef.current;
       setStudentSession(res.session);
       activeUserIdRef.current = res.session.studentId;
       setProfile({
@@ -143,6 +174,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
   };
 
   const signOut = async () => {
+    ++profileRequestRef.current;
     activeUserIdRef.current = null;
     setUser(null);
     setSession(null);
@@ -168,6 +200,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const updateProfile = async (updates: Partial<Profile>): Promise<Profile> => {
     const targetId = activeUserIdRef.current || profile?.id || user?.id || '';
     const updated = await profileService.updateProfile(targetId, updates);
+    if (activeUserIdRef.current !== targetId) return updated;
+    ++profileRequestRef.current;
     setProfile(updated);
     return updated;
   };
@@ -180,6 +214,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
         studentSession,
         profile,
         isLoading,
+        startupError,
+        retryStartup,
         loginWithStudentCode,
         signOut,
         updateProfile,
