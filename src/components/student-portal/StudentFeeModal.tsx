@@ -206,6 +206,8 @@ export const StudentFeeModal: React.FC<StudentFeeModalProps> = ({
           </View>
 
           <ScrollView
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.scrollContent}
           >

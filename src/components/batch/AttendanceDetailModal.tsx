@@ -5,6 +5,8 @@ import {
   ScrollView,
   Pressable,
   Modal,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 
@@ -101,7 +103,10 @@ export const AttendanceDetailModal: React.FC<AttendanceDetailModalProps> = ({
       animationType="slide"
       onRequestClose={onClose}
     >
-      <View style={styles.modalBackdrop}>
+      <KeyboardAvoidingView
+        style={styles.modalBackdrop}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
         <Pressable style={styles.modalBackdropTouch} onPress={onClose} />
         <View style={styles.modalSheet}>
           {/* Header */}
@@ -370,7 +375,7 @@ export const AttendanceDetailModal: React.FC<AttendanceDetailModalProps> = ({
             </ScrollView>
           )}
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 };

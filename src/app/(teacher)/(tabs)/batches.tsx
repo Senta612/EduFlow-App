@@ -237,6 +237,8 @@ export default function TeacherBatchesScreen() {
         </View>
       ) : (
         <FlatList
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
           data={filteredBatches}
           keyExtractor={(item) => item.id}
           renderItem={({ item }) => (

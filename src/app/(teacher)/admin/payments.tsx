@@ -8,6 +8,7 @@ import {
   Pressable,
   Alert,
   Modal,
+  KeyboardAvoidingView,
   TextInput,
   Platform,
 } from 'react-native';
@@ -385,7 +386,10 @@ export default function AdminPaymentReviewScreen() {
         animationType="fade"
         onRequestClose={() => setRejectModalVisible(false)}
       >
-        <View style={styles.modalOverlay}>
+        <KeyboardAvoidingView
+          style={styles.modalOverlay}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
           <Card variant="elevated" padding="lg" style={styles.modalCard}>
             <View style={styles.modalHeader}>
               <View style={styles.modalIconBox}>
@@ -432,7 +436,7 @@ export default function AdminPaymentReviewScreen() {
               />
             </View>
           </Card>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );

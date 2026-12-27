@@ -203,7 +203,12 @@ export const UploadMaterialModal: React.FC<UploadMaterialModalProps> = ({
             </View>
           </View>
 
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.formScroll}>
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={styles.formScroll}
+          >
             {/* File Picker Section */}
             <View style={styles.fieldBlock}>
               <Text variant="caption" style={styles.fieldLabel}>

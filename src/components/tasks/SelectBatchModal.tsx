@@ -4,6 +4,8 @@ import {
   View,
   ScrollView,
   Modal,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   TouchableOpacity,
   TextInput,
@@ -95,7 +97,10 @@ export const SelectBatchModal: React.FC<SelectBatchModalProps> = ({
       animationType="slide"
       onRequestClose={onClose}
     >
-      <View style={styles.modalOverlay}>
+      <KeyboardAvoidingView
+        style={styles.modalOverlay}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
         <Pressable
           style={styles.modalBackdropTouch}
           onPress={onClose}
@@ -151,6 +156,8 @@ export const SelectBatchModal: React.FC<SelectBatchModalProps> = ({
 
           {/* Batches List Scrollable */}
           <ScrollView
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.scrollList}
           >
@@ -228,7 +235,7 @@ export const SelectBatchModal: React.FC<SelectBatchModalProps> = ({
             )}
           </ScrollView>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 };

@@ -114,6 +114,8 @@ export default function ManualPaymentScreen() {
         />
 
         <ScrollView
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
           showsVerticalScrollIndicator={false}
           contentContainerStyle={[
             styles.scrollContent,

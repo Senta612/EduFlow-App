@@ -360,6 +360,8 @@ export default function TeacherFeesScreen() {
       )}
 
       <ScrollView
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 24 }]}
         refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} />}
@@ -920,7 +922,10 @@ export default function TeacherFeesScreen() {
         animationType="slide"
         onRequestClose={() => setIsConfigModalVisible(false)}
       >
-        <View style={styles.modalOverlay}>
+      <KeyboardAvoidingView
+        style={styles.modalOverlay}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
           <View style={styles.modalContainer}>
             <View style={styles.modalHeader}>
               <View>
@@ -1017,7 +1022,7 @@ export default function TeacherFeesScreen() {
               />
             </View>
           </View>
-        </View>
+      </KeyboardAvoidingView>
       </Modal>
 
       {/* Teacher Payment & UPI Setup Modal */}

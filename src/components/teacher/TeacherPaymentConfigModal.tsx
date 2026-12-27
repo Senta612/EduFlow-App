@@ -192,6 +192,8 @@ export const TeacherPaymentConfigModal: React.FC<TeacherPaymentConfigModalProps>
           </View>
 
           <ScrollView
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.scrollContent}
           >

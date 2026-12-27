@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import {
   StyleSheet,
   View,
+  KeyboardAvoidingView,
   Modal,
   ScrollView,
   Pressable,
@@ -394,7 +395,10 @@ export function ShareStudentReportModal({
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={styles.overlay}>
+      <KeyboardAvoidingView
+        style={styles.overlay}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
         <Pressable
           style={styles.backdropTouch}
           onPress={onClose}
@@ -530,7 +534,12 @@ export function ShareStudentReportModal({
             </View>
 
             {/* Scrollable Report Body */}
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollBody}>
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={styles.scrollBody}
+            >
               {isLoading ? (
                 <View style={styles.loadingBox}>
                   <ActivityIndicator size="small" color={theme.colors.primary.main} />
@@ -872,7 +881,7 @@ export function ShareStudentReportModal({
             </View>
           </View>
         </SafeAreaView>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
