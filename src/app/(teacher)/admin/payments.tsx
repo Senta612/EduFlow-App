@@ -390,52 +390,59 @@ export default function AdminPaymentReviewScreen() {
           style={styles.modalOverlay}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-          <Card variant="elevated" padding="lg" style={styles.modalCard}>
-            <View style={styles.modalHeader}>
-              <View style={styles.modalIconBox}>
-                <Feather name="alert-triangle" size={20} color={theme.colors.semantic.danger.main} />
+          <ScrollView
+            style={styles.dialogScroll}
+            contentContainerStyle={styles.dialogContent}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+          >
+            <Card variant="elevated" padding="lg" style={styles.modalCard}>
+              <View style={styles.modalHeader}>
+                <View style={styles.modalIconBox}>
+                  <Feather name="alert-triangle" size={20} color={theme.colors.semantic.danger.main} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text variant="heading" style={styles.modalTitle}>
+                    Reject Payment Request
+                  </Text>
+                  <Text variant="caption" style={styles.modalSub}>
+                    UTR: {targetRejectRequest?.transactionReference}
+                  </Text>
+                </View>
               </View>
-              <View style={{ flex: 1 }}>
-                <Text variant="heading" style={styles.modalTitle}>
-                  Reject Payment Request
-                </Text>
-                <Text variant="caption" style={styles.modalSub}>
-                  UTR: {targetRejectRequest?.transactionReference}
-                </Text>
+
+              <Text variant="body" style={styles.modalBody}>
+                Please provide a clear reason. The teacher will be informed so they can verify their bank account and resubmit.
+              </Text>
+
+              <TextInput
+                style={styles.modalInput}
+                multiline
+                numberOfLines={3}
+                value={rejectionReason}
+                onChangeText={setRejectionReason}
+                placeholder="e.g. UTR not found in bank statement, amount mismatch..."
+                placeholderTextColor={theme.colors.text.tertiary}
+              />
+
+              <View style={styles.modalActions}>
+                <Button
+                  title="Cancel"
+                  variant="outline"
+                  size="md"
+                  onPress={() => setRejectModalVisible(false)}
+                  style={{ flex: 1 }}
+                />
+                <Button
+                  title="Confirm Rejection"
+                  variant="primary"
+                  size="md"
+                  onPress={handleConfirmReject}
+                  style={[styles.confirmRejectBtn, { flex: 1 }]}
+                />
               </View>
-            </View>
-
-            <Text variant="body" style={styles.modalBody}>
-              Please provide a clear reason. The teacher will be informed so they can verify their bank account and resubmit.
-            </Text>
-
-            <TextInput
-              style={styles.modalInput}
-              multiline
-              numberOfLines={3}
-              value={rejectionReason}
-              onChangeText={setRejectionReason}
-              placeholder="e.g. UTR not found in bank statement, amount mismatch..."
-              placeholderTextColor={theme.colors.text.tertiary}
-            />
-
-            <View style={styles.modalActions}>
-              <Button
-                title="Cancel"
-                variant="outline"
-                size="md"
-                onPress={() => setRejectModalVisible(false)}
-                style={{ flex: 1 }}
-              />
-              <Button
-                title="Confirm Rejection"
-                variant="primary"
-                size="md"
-                onPress={handleConfirmReject}
-                style={[styles.confirmRejectBtn, { flex: 1 }]}
-              />
-            </View>
-          </Card>
+            </Card>
+          </ScrollView>
         </KeyboardAvoidingView>
       </Modal>
     </View>
@@ -669,6 +676,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 20,
+  },
+  dialogScroll: {
+    width: '100%',
+    maxWidth: 380,
+    flexGrow: 0,
+  },
+  dialogContent: {
+    paddingVertical: 16,
   },
   modalCard: {
     width: '100%',
