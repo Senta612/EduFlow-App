@@ -945,7 +945,12 @@ export default function TeacherFeesScreen() {
               </Pressable>
             </View>
 
-            <ScrollView showsVerticalScrollIndicator={false} style={styles.modalBody}>
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              style={styles.modalBody}
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
+            >
               <View style={styles.formGroup}>
                 <Text variant="label" style={styles.formLabel}>
                   Select Batch
